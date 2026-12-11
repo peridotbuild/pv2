@@ -411,7 +411,7 @@ class Import:
         """
         Parses a git tag and returns a tuple
         """
-        pattern = re.compile(r'^(?P<import>imports\/[\w-]+\/)?(?P<name>[\w\.-]+)-(?P<version>[\w~%.+]+)-(?P<release>[\w.]+?)(?P<dist>\.\w+)(?:\.\d+(?:\.\d+)*)?$')
+        pattern = re.compile(r'^(?P<import>imports\/[\w-]+\/)?(?P<name>[\w.+-]+)-(?P<version>[\w~%.+]+)-(?P<release>[\w.]+?)(?P<dist>\.\w+)(?:\.\d+(?:\.\d+)*)?$')
         check = pattern.match(git_tag)
         if not check:
             return None
@@ -422,7 +422,7 @@ class Import:
         """
         Parses a git tag and returns a tuple (modules)
         """
-        pattern = re.compile(r'^(?P<import>imports\/[\w\.-]+\/)?(?P<name>[\w\.-]+)-(?P<version>[\w~%.+]+)-(?P<release>[\w.]+?)(?P<dist>\.module[\+_]el\d(?:\.\d+\.\w+)?\+\w+\+\w+)(?:\.\d+(?:\.\d+)*)?')
+        pattern = re.compile(r'^(?P<import>imports\/[\w\.-]+\/)?(?P<name>[\w.+-]+)-(?P<version>[\w~%.+]+)-(?P<release>[\w.]+?)(?P<dist>\.module[\+_]el\d(?:\.\d+\.\w+)?\+\w+\+\w+)(?:\.\d+(?:\.\d+)*)?')
         check = pattern.match(git_tag)
         if not check:
             return None
@@ -531,11 +531,12 @@ class Import:
         """
         Builds a git url for the cached props
         """
-        # GitLab reserves the project path "tree". Rocky uses "tree-pkg"
-        # for dist-git while the Rocky 8 SRPM still uses "tree".
-        if (package == 'tree' and host.partition(':')[0] == 'git.rockylinux.org'
-                and org in ('staging/src-rhel/rpms', 'staging/rpms')):
-            package = 'tree-pkg'
+        if host.partition(':')[0] == 'git.rockylinux.org':
+            if org in ('staging/src-rhel/rpms', 'staging/rpms', 'staging/src', 'staging/patch'):
+                package = package.replace('+', 'plus')
+            # GitLab reserves "tree", so Rocky uses "tree-pkg" for dist-git.
+            if package == 'tree' and org in ('staging/src-rhel/rpms', 'staging/rpms'):
+                package = 'tree-pkg'
         if protocol == "ssh":
             return f"ssh://{user}@{host}/{org}/{package}.git"
         return f"{protocol}://{host}/{org}/{package}.git"
@@ -903,7 +904,13 @@ class Import:
         """
         Returns a metadata file path
         """
-        return f'{self.source_clone_path}/.{self.package}.metadata'
+        path = f'{self.source_clone_path}/.{self.package}.metadata'
+        if self.preconv_names and not os.path.exists(path):
+            # SRPM imports write metadata under the original RPM name.
+            original = f'{self.source_clone_path}/.{self.rpm_name}.metadata'
+            if os.path.exists(original):
+                return original
+        return path
 
     @property
     def sources_file(self):
