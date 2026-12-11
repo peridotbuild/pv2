@@ -531,6 +531,11 @@ class Import:
         """
         Builds a git url for the cached props
         """
+        # GitLab reserves the project path "tree". Rocky uses "tree-pkg"
+        # for dist-git while the Rocky 8 SRPM still uses "tree".
+        if (package == 'tree' and host.partition(':')[0] == 'git.rockylinux.org'
+                and org in ('staging/src-rhel/rpms', 'staging/rpms')):
+            package = 'tree-pkg'
         if protocol == "ssh":
             return f"ssh://{user}@{host}/{org}/{package}.git"
         return f"{protocol}://{host}/{org}/{package}.git"
