@@ -248,19 +248,16 @@ def obj(git_url_path: str):
     return repo
 
 def push(repo, ref=None, force=False):
-    """
-    push what we want
-
-    if ref is not none (aka an object), we'll push the commit first and
-    then the tag ref, this way the commits and tags are in sync.
-    """
-    active_branch = f'{repo.active_branch.name}:{repo.active_branch.name}'
+    """Publish branch and tag together, allowing only the tag to be replaced."""
+    branch = repo.active_branch.path
+    refs = [f'{branch}:{branch}']
+    if ref is not None:
+        if not ref.path.startswith('refs/tags/'):
+            raise err.GitPushError('Expected a tag reference')
+        prefix = '+' if force else ''
+        refs.append(f'{prefix}{ref.path}:{ref.path}')
     try:
-        if ref:
-            repo.remote('origin').push(active_branch, force=force).raise_if_error()
-            repo.remote('origin').push(ref, force=force).raise_if_error()
-        else:
-            repo.remote('origin').push(active_branch, force=force).raise_if_error()
+        repo.remote('origin').push(refs, atomic=ref is not None).raise_if_error()
     # pylint: disable=no-member
     except gitexc.CommandError as exc:
         raise err.GitPushError('Unable to push commit to remote') from exc

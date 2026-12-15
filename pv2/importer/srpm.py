@@ -194,7 +194,7 @@ class SrpmImport(Import):
             pvlog.logger.info('Completed')
         finally:
             pvlog.logger.info('Cleaning up')
-            self.perform_cleanup([self.source_clone_path, self.dest_clone_path])
+            self.cleanup_clones()
         if fault > 0:
             sys.exit(fault)
 

@@ -121,7 +121,7 @@ class JavaPortableImport(Import):
         else:
             pvlog.logger.info('Completed')
         finally:
-            self.perform_cleanup([self.source_clone_path, self.dest_clone_path])
+            self.cleanup_clones()
 
         if fault > 0:
             sys.exit(fault)

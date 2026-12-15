@@ -8,6 +8,7 @@ import os
 import sys
 import re
 import shutil
+import tempfile
 from functools import cached_property
 from dataclasses import dataclass, field, asdict
 from typing import Optional
@@ -428,18 +429,16 @@ class Import:
             return None
         return check.groups()
 
-    @staticmethod
-    def perform_cleanup(list_of_dirs: list):
-        """
-        Clean up whatever is thrown at us
-        """
-        for directory in list_of_dirs:
-            try:
-                shutil.rmtree(directory)
-            except FileNotFoundError:
-                pvlog.logger.warning('The directory %s was not found (this may be ok)', directory)
-            except Exception as exc:
-                raise err.FileNotFound(f'{directory} could not be deleted: {exc}')
+    @cached_property
+    def _workspace(self):
+        # A listener and a manual import can work on the same package concurrently.
+        return tempfile.TemporaryDirectory(prefix='pv2-', dir=os.environ.get('TMPDIR') or '/var/tmp')
+
+    def cleanup_clones(self):
+        """Remove only this import's private checkout directory."""
+        if '_workspace' in self.__dict__:
+            self._workspace.cleanup()
+            del self._workspace
 
     @staticmethod
     def get_module_stream_name(source_branch):
@@ -883,21 +882,21 @@ class Import:
         """
         Returns the source clone path
         """
-        return f'/var/tmp/{self._package}-source'
+        return f'{self._workspace.name}/source'
 
     @property
     def dest_clone_path(self):
         """
         Returns the destination clone path
         """
-        return f'/var/tmp/{self._package}-dest'
+        return f'{self._workspace.name}/dest'
 
     @property
     def dest_patch_clone_path(self):
         """
         Returns the destination clone path
         """
-        return f'/var/tmp/{self._package}-patch'
+        return f'{self._workspace.name}/patch'
 
     @property
     def metadata_file(self):
