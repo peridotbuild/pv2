@@ -26,6 +26,12 @@ def test_rocky_git_paths_preserve_rpm_metadata_name(tmp_path, monkeypatch, preco
     assert importer.build_git_url('https', None, 'example.org', 'rpms', name).endswith(f'/{name}.git')
 
 
+def test_parse_patched_tag():
+    assert Import.parse_git_tag('patched/r9-beta/bash-5.1.8-9.el9') == (
+        'patched/r9-beta/', 'bash', '5.1.8', '9', '.el9',
+    )
+
+
 def test_parse_import_tags_with_plus_signs():
     assert Import.parse_git_tag('imports/c8/compat-sap-c++-10-10.2.1-1.2.el8') == (
         'imports/c8/', 'compat-sap-c++-10', '10.2.1', '1.2', '.el8',
