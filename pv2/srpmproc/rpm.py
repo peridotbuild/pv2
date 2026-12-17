@@ -195,7 +195,7 @@ class RpmImport(Import):
 
         dest_path = Path(self.dest_clone_path)
         patch_config_list = []
-        patched = False
+        entries = []
         branch_yaml_exists = False
 
         patch_main = self._patch_branch or 'main'
@@ -242,8 +242,7 @@ class RpmImport(Import):
         # Apply patch list
         for patch_path in patch_config_list:
             pvlog.logger.info('Patch config: %s', patch_path)
-            Config(config=patch_path).run(dest_path)
-            patched = True
+            entries.extend(Config(config=patch_path).run(dest_path))
 
         if dest_branch and not branch_yaml_exists:
             pvlog.logger.info('Searching for a package.yml in %s',
@@ -253,10 +252,10 @@ class RpmImport(Import):
             package_yaml = self.__find_single_yaml(self.dest_patch_clone_path, f'{self.rpm_name}.yml')
             if package_yaml:
                 pvlog.logger.info('Patch config: %s.yml', self.rpm_name)
-                Config(config=package_yaml).run(dest_path)
-                patched = True
+                entries.extend(Config(config=package_yaml).run(dest_path))
+                return True, entries
 
-        return patched
+        return bool(patch_config_list), entries
 
     def srpmproc_import(self):
         """
@@ -265,6 +264,7 @@ class RpmImport(Import):
         fault = 0
         result_dict = {}
         patched = False
+        entries = []
         try:
             _source, _source_tag, _spec = self.git.clone_source()
             _dest = self.git.clone_dest()
@@ -287,7 +287,7 @@ class RpmImport(Import):
             self.remove_everything(_dest.working_dir)
             self.copy_everything(_source.working_dir, _dest.working_dir)
             if _patch:
-                patched = self.__perform_patch(_patch, _main_ref, _branch_ref)
+                patched, entries = self.__perform_patch(_patch, _main_ref, _branch_ref)
             checksum_from_pkg = self.__get_checksum_from_dest(_dest.working_dir)
             _dest_spec = self.find_spec_file(_dest.working_dir)
 
@@ -310,7 +310,9 @@ class RpmImport(Import):
             ])
 
             pvlog.logger.info('Importing: %s', nvr)
-            commit_res, commit_hash, commit_ref = self.git.commit_and_tag(_dest, msg, nvr, patched, self.overwrite_tags)
+            commit_res, commit_hash, commit_ref = self.git.commit_and_tag(
+                _dest, msg, nvr, patched, self.overwrite_tags, changelog_entries=entries
+            )
             if commit_res:
                 self.git.push_changes(_dest, commit_ref, self.overwrite_tags)
 

@@ -6,6 +6,7 @@ Git Utilities and Accessories
 
 import os
 import pathlib
+import re
 import git as rawgit
 from git import Repo
 from git import exc as gitexc
@@ -14,6 +15,7 @@ from pv2.util import log as pvlog
 
 __all__ = [
         'add_all',
+        'only_changelog_dates_changed',
         'apply',
         'clone',
         'commit',
@@ -119,6 +121,35 @@ def commit_empty(repo, message: str):
     # pylint: disable=no-member
     except gitexc.CommandError as exc:
         raise err.GitCommitError('Unable to create commit') from exc
+
+def only_changelog_dates_changed(repo: Repo, entries: list[str]) -> bool:
+    """Compare the staged tree with HEAD, allowing dates only in entries we just added."""
+    if not repo.head.is_valid():
+        return False
+    changes = repo.head.commit.diff()
+    if len(changes) != 1:
+        return False
+    change = changes[0]
+    if (change.change_type != 'M' or change.a_mode != change.b_mode
+            or not change.b_path.endswith('.spec')):
+        return False
+
+    before = change.a_blob.data_stream.read()
+    after = change.b_blob.data_stream.read()
+    # Each action prepends its entry. Leave the upstream changelog byte-for-byte intact.
+    prefix, marker, rest = after.partition(b'\n%changelog\n')
+    if not marker or not before.startswith(prefix + marker):
+        return False
+    date = re.compile(rb'^\* [A-Za-z]{3} [A-Za-z]{3} [0-9]{2} [0-9]{4} ')
+    before = before[len(prefix) + len(marker):]
+    for entry in reversed(entries):
+        block = entry.encode()
+        size = len(block)
+        if not rest.startswith(block) or date.sub(b'', before[:size]) != date.sub(b'', block):
+            return False
+        before, rest = before[size:], rest[size:]
+    return before == rest
+
 
 def change_summary(repo: Repo) -> dict:
     """

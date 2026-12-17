@@ -164,6 +164,11 @@ There are a number of supported actions for the patcher.
 | `search_and_replace` | Performs a searcn and replace on a target file     | `target`, `find`, `replace`    | `regex` (bool), `count` (int) |
 | `spec_changelog`     | Adds a change log entry to the package spec file   | `name`, `email`, `line` (list) |                               |
 
+`spec_changelog` uses today's date. If you rerun an RPM import another
+day and only the dates in the generated entries change, PV2 returns the
+existing commit and leaves the tag alone, even with `--overwrite-tag`.
+Changes to upstream changelog entries still count.
+
 Some actions have keys that can accept multi-line values. The following support
 multi-line:
 

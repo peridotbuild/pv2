@@ -1159,7 +1159,8 @@ class GitHandler:
 
         return source_repo, current_source_tag, module_yaml
 
-    def commit_and_tag(self, repo, commit_msg: str, nevra: str, patched: bool, force: bool = False):
+    def commit_and_tag(self, repo, commit_msg: str, nevra: str, patched: bool,
+                       force: bool = False, *, changelog_entries=()):
         """
         Commits and tags changes. Returns none if there's nothing to do.
         """
@@ -1185,6 +1186,9 @@ class GitHandler:
         gitutil.add_all(repo)
         pvlog.logger.info('Attempting to commit and tag...')
         verify = repo.is_dirty()
+        if verify and changelog_entries and gitutil.only_changelog_dates_changed(repo, changelog_entries):
+            pvlog.logger.info('Only generated changelog dates changed. Keeping the existing commit and tag.')
+            return False, str(repo.head.commit), None
         if verify:
             pvlog.logger.info('Cataloging changes...')
             diff_catalog = gitutil.change_summary(repo)

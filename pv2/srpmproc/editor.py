@@ -439,13 +439,13 @@ class SpecChangelog(Action):
         pvlog.logger.info("Adding changelog entry by %s (%s): %s", name, email, line)
 
         current_date = datetime.datetime.today().strftime("%a %b %d %Y")
+        entry = None
         for c, l in enumerate(file):
             if l == "%changelog":
                 full_version = f"{version}-{release}"
                 if epoch is not None:
                     full_version = f"{epoch}:{full_version}"
                 change_meta = f"* {current_date} {name} <{email}> - {full_version}"
-                file.insert(c + 1, f"{change_meta}")
                 for change_entry in line:
                     changelog_info_lines.extend(
                             textwrap.wrap(
@@ -454,8 +454,10 @@ class SpecChangelog(Action):
                                 subsequent_indent="  "
                             )
                     )
-                file.insert(c + 2, "\n".join(changelog_info_lines) + "\n")
+                entry = "\n".join([change_meta, *changelog_info_lines]) + "\n"
+                file.insert(c + 1, entry)
         generic.write_file_from_list(file_path, file)
+        return entry + "\n" if entry else None
 
 class AddFile(Action):
     """
@@ -743,8 +745,12 @@ class ActionQueue:
         for action in everything_else:
             action.execute(package_path)
 
+        entries = []
         for action in reversed(spec_changelog_actions):
-            action.execute(package_path)
+            entry = action.execute(package_path)
+            if entry:
+                entries.append(entry)
+        return entries
 
 class Config:
     """
@@ -845,7 +851,7 @@ class Config:
         Run all actions
         """
         pvlog.logger.info("Attempting to patch package")
-        self.queue.execute_all(package_path)
+        return self.queue.execute_all(package_path)
 
     @property
     def config_data(self):
